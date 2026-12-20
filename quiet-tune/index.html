@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Quiet Tune</title>
+<meta name="description" content="Find your tinnitus sound, then listen to your music with that sound taken out.">
+<meta name="theme-color" content="#00463c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{--bg:#0f1a18;--card:#16241f;--hero:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--ink:#e9f2ee;--muted:#a9bdb6;--line:#27403a;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{min-height:52px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-weight:600;padding:0 16px;cursor:pointer}
+button.on{background:var(--hero);border-color:var(--hero);color:#fff}
+button.go{background:var(--coral);border-color:var(--coral);color:#1b0b07;font-size:19px;min-height:62px;width:100%}
+button.lime{background:var(--lime);border-color:var(--lime);color:#14201d}
+button.dark{background:var(--hero);border-color:var(--hero);color:#fff}
+button:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding:0 18px}
+header{background:var(--hero);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 0 12px}
+header h1{font-size:34px}
+header p{color:var(--lime);margin:4px 0 12px;font-size:15px}
+nav{display:flex;gap:8px}
+nav button{flex:1;min-height:48px;border:0;background:#0b3530;color:#fff;font-size:14px;white-space:nowrap;padding:0 6px}
+nav button.on{background:var(--lime);color:#14201d}
+main{padding:18px 0 calc(48px + env(safe-area-inset-bottom))}
+section[hidden]{display:none}
+.lbl{display:block;font-weight:600;color:var(--muted);font-size:15px;margin:18px 0 6px}
+.seg{display:flex;gap:6px}.seg button{flex:1;padding:0 6px}
+.warn{background:var(--coral);color:#1b0b07;padding:12px 14px;border-radius:14px;font-weight:600}
+.note{color:var(--muted);font-size:15px}
+.card{background:var(--card);border-radius:14px;padding:14px}
+.big{font-family:"Inter Tight",sans-serif;font-size:52px;text-align:center;margin:14px 0 0}
+.sub{text-align:center;color:var(--muted);margin:0}
+input[type=range]{width:100%;height:44px;accent-color:var(--coral)}
+.row{display:flex;gap:8px;margin-top:10px}.row>*{flex:1}
+#knob{display:block;width:min(78vw,300px);height:auto;margin:10px auto 0;touch-action:none;cursor:grab}
+.opt{display:flex;gap:8px;margin-top:12px}.opt button{min-height:64px}.opt .p{flex:1.4}.opt .k{flex:1}
+.song{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:12px;margin-top:6px;padding:4px 4px 4px 14px}
+.song span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;padding:10px 0}
+.song.cur span{color:var(--lime);font-weight:600}
+.song button{min-height:44px;min-width:44px;padding:0;border:0;background:transparent;color:var(--muted);font-size:20px}
+.bar{height:12px;background:var(--card);border-radius:6px;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--lime);width:0}
+#hz{width:100%;font-size:26px;padding:10px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>Quiet Tune</h1>
+<p>Find your sound, then listen with it taken out.</p>
+<nav>
+<button data-tab="find" class="on">1. Find it</button>
+<button data-tab="tune">2. Fine-tune</button>
+<button data-tab="listen">3. Listen</button>
+</nav>
+</div></header>
+
+<main class="wrap">
+
+<!-- 1. FIND IT -->
+<section id="find">
+<div class="warn">Put on headphones. Start with the volume all the way down, and keep it quieter than your ringing.</div>
+<span class="lbl">What does it sound like?</span>
+<div class="seg" id="mode"><button data-v="noise" class="on">Static / hiss</button><button data-v="tone">Ringing / whistle</button></div>
+<span class="lbl">Which ear?</span>
+<div class="seg" id="ear"><button data-v="-1">Left</button><button data-v="0" class="on">Both</button><button data-v="1">Right</button></div>
+<div id="widthBox">
+<span class="lbl">How wide is the static?</span>
+<div class="seg" id="width"><button data-v="8">Thin</button><button data-v="3" class="on">Medium</button><button data-v="0.9">Wide</button></div>
+</div>
+<p class="big" id="hzOut">5,120 Hz</p>
+<p class="sub" id="hzWord">high</p>
+<svg id="knob" viewBox="0 0 200 200" aria-label="Pitch knob. Turn clockwise for higher.">
+<circle cx="100" cy="100" r="92" fill="#16241f" stroke="#00463c" stroke-width="8"/>
+<g id="ticks"></g>
+<line id="mark" x1="100" y1="76" x2="100" y2="30" stroke="#ff6f59" stroke-width="8" stroke-linecap="round"/>
+<circle cx="100" cy="100" r="10" fill="#00463c"/>
+</svg>
+<p class="sub">Turn the knob. Clockwise = higher.</p>
+<div class="row"><button id="fine">Fine tuning: off</button></div>
+<div class="row"><button id="lower">◀ a hair lower</button><button id="higher">a hair higher ▶</button></div>
+<span class="lbl">Volume</span>
+<input type="range" class="vol" min="0" max="100" value="0" aria-label="Volume">
+<div class="row"><button class="go" id="play">▶ Play</button></div>
+<div class="row"><button class="dark" id="toTune">Close enough → fine-tune it</button></div>
+<p class="note">Real tinnitus is often an octave off from where people first land. Step 2 checks for that.</p>
+</section>
+
+<!-- 2. FINE-TUNE -->
+<section id="tune" hidden></section>
+
+<!-- 3. LISTEN -->
+<section id="listen" hidden>
+<h2 style="font-size:28px">Your music, quieted</h2>
+<p class="note">Add songs from your phone. They play here with your sound's pitch range taken out. Your songs stay on your phone.</p>
+<span class="lbl">Frequency to take out (Hz)</span>
+<div class="row" style="margin-top:0"><input id="hz" type="number" inputmode="numeric" min="250" max="12000"><button id="useMatch" class="dark" style="flex:0 0 auto">Use my match</button></div>
+<span class="lbl">How much to cut</span>
+<div class="seg" id="cut"><button data-v="0.3333">Narrow</button><button data-v="0.5" class="on">Normal ★</button><button data-v="1">Wide</button></div>
+
+<div class="row"><button class="go" id="lplay">▶ Play</button></div>
+<div class="row"><button id="next">Next ▶▶</button><button id="shuf" class="on">Shuffle on</button></div>
+<div class="row"><button id="bypass">Hear it without the cut</button></div>
+<p id="now" style="color:var(--lime);font-weight:600;min-height:1.5em;margin:12px 0 0"></p>
+
+<span class="lbl" id="todayLbl">Today: 0 of 120 minutes</span>
+<div class="bar"><i id="todayBar"></i></div>
+<p class="note">The studies used about 2 hours a day for 3 months, at a comfortable volume. Music you like works best.</p>
+
+<div class="row"><button class="lime" id="add">+ Add songs</button></div>
+<input type="file" id="files" accept="audio/*" multiple hidden>
+<div id="songs"></div>
+<p class="note" id="empty">No songs yet. Tap “Add songs” and pick some from your phone.</p>
+</section>
+</main>
+
+<audio id="audio" preload="auto"></audio>
+
+<script>
+{
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const MIN = 250, MAX = 12000;
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('qt.' + k); return v == null ? d : JSON.parse(v) } catch (e) { return d } },
+  set(k, v) { try { localStorage.setItem('qt.' + k, JSON.stringify(v)) } catch (e) {} }
+};
+const clamp = h => Math.min(MAX, Math.max(MIN, h));
+const fmt = h => Math.round(h).toLocaleString('en-US') + ' Hz';
+const word = h => h < 500 ? 'low hum' : h < 2000 ? 'middle' : h < 6000 ? 'high' : 'very high';
+const widthName = q => q >= 8 ? 'thin' : q >= 3 ? 'medium' : 'wide';
+
+let st = { hz: store.get('hz', 5120), mode: 'noise', ear: 0, q: 3, vol: 0 };
+
+/* ---------- audio ---------- */
+let ctx, synth = null;
+function ac() {
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (ctx.state !== 'running') ctx.resume();
+  return ctx;
+}
+function noiseBuf() {
+  const c = ac(), len = c.sampleRate * 3, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  return b;
+}
+let nb;
+function startSynth(hz, q) {
+  const c = ac(); stopSynth(true);
+  const g = c.createGain(); g.gain.value = 0;
+  const pan = c.createStereoPanner(); pan.pan.value = st.ear;
+  g.connect(pan).connect(c.destination);
+  let src, f1, f2;
+  if (st.mode === 'tone') {
+    src = c.createOscillator(); src.frequency.value = hz; src.connect(g);
+  } else {
+    nb = nb || noiseBuf();
+    src = c.createBufferSource(); src.buffer = nb; src.loop = true;
+    f1 = c.createBiquadFilter(); f2 = c.createBiquadFilter();
+    for (const f of [f1, f2]) { f.type = 'bandpass'; f.frequency.value = hz; f.Q.value = q }
+    src.connect(f1).connect(f2).connect(g);
+  }
+  src.start();
+  synth = { src, f1, f2, g, pan, q };
+  setSynth(hz, q);
+}
+function setSynth(hz, q) {
+  if (!synth) return;
+  const t = ctx.currentTime;
+  if (synth.src.frequency) synth.src.frequency.setTargetAtTime(hz, t, .02);
+  for (const f of [synth.f1, synth.f2]) if (f) { f.frequency.setTargetAtTime(hz, t, .02); f.Q.setTargetAtTime(q, t, .02) }
+  synth.pan.pan.setTargetAtTime(st.ear, t, .02);
+  const v = st.vol / 100, norm = synth.f1 ? Math.min(3, Math.sqrt(q) * .9) : .8;
+  synth.g.gain.setTargetAtTime(v * v * .3 * norm, t, .04);
+}
+function stopSynth(now) {
+  if (!synth) return;
+  const s = synth; synth = null;
+  s.g.gain.setTargetAtTime(0, ctx.currentTime, .03);
+  setTimeout(() => { try { s.src.stop() } catch (e) {} s.g.disconnect() }, now ? 60 : 200);
+}
+
+/* ---------- tabs ---------- */
+function showTab(id) {
+  stopSynth(); playBtn(false); tPlaying = -1;
+  $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === id));
+  $$('main section').forEach(s => s.hidden = s.id !== id);
+  if (id === 'tune') renderTune();
+  if (id === 'listen') renderListen();
+  scrollTo(0, 0);
+}
+$$('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+function seg(id, onPick) {
+  $(id).addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    [...$(id).children].forEach(x => x.classList.toggle('on', x === b));
+    onPick(b.dataset.v);
+  });
+}
+$$('.vol').forEach(r => r.addEventListener('input', () => { st.vol = +r.value; $$('.vol').forEach(o => o.value = r.value); if (synth) setSynth(synth.f1 ? synth.f1.frequency.value : synth.src.frequency.value, synth.q) }));
+
+/* ---------- 1. find ---------- */
+function showHz() {
+  $('#hzOut').textContent = fmt(st.hz); $('#hzWord').textContent = word(st.hz);
+  store.set('hz', st.hz);
+  if (synth) setSynth(st.hz, st.q);
+}
+seg('#mode', v => { st.mode = v; $('#widthBox').hidden = v !== 'noise'; if (synth) startSynth(st.hz, st.q) });
+seg('#ear', v => { st.ear = +v; if (synth) setSynth(st.hz, st.q) });
+seg('#width', v => { st.q = +v; if (synth) setSynth(st.hz, st.q) });
+
+const ticks = $('#ticks');
+for (let i = 0; i < 36; i++) {
+  const a = i * Math.PI / 18, l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  l.setAttribute('x1', 100 + 70 * Math.sin(a)); l.setAttribute('y1', 100 - 70 * Math.cos(a));
+  l.setAttribute('x2', 100 + 82 * Math.sin(a)); l.setAttribute('y2', 100 - 82 * Math.cos(a));
+  l.setAttribute('stroke', '#3a5a52'); l.setAttribute('stroke-width', 3); l.setAttribute('stroke-linecap', 'round');
+  ticks.appendChild(l);
+}
+let fine = false, knobAng = 0, lastA = null, tickAcc = 0;
+const knob = $('#knob');
+function angleOf(e) { const r = knob.getBoundingClientRect(); return Math.atan2(e.clientX - r.left - r.width / 2, -(e.clientY - r.top - r.height / 2)) }
+knob.addEventListener('pointerdown', e => { knob.setPointerCapture(e.pointerId); lastA = angleOf(e) });
+knob.addEventListener('pointermove', e => {
+  if (lastA == null) return;
+  const a = angleOf(e); let d = a - lastA; lastA = a;
+  if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
+  knobAng += d;
+  knob.querySelector('#ticks').setAttribute('transform', `rotate(${knobAng * 180 / Math.PI} 100 100)`);
+  $('#mark').setAttribute('transform', `rotate(${knobAng * 180 / Math.PI} 100 100)`);
+  st.hz = clamp(st.hz * Math.pow(2, d / (2 * Math.PI) * (fine ? 1 / 12 : 1)));
+  showHz();
+  tickAcc += Math.abs(d); if (tickAcc > Math.PI / 18) { tickAcc = 0; try { navigator.vibrate && navigator.vibrate(4) } catch (e) {} }
+});
+for (const t of ['pointerup', 'pointercancel']) knob.addEventListener(t, () => lastA = null);
+$('#fine').onclick = () => { fine = !fine; $('#fine').textContent = 'Fine tuning: ' + (fine ? 'on (slow knob)' : 'off'); $('#fine').classList.toggle('on', fine) };
+$('#lower').onclick = () => { st.hz = clamp(st.hz * .99); showHz() };
+$('#higher').onclick = () => { st.hz = clamp(st.hz * 1.01); showHz() };
+function playBtn(on) { const b = $('#play'); b.textContent = on ? '■ Stop' : '▶ Play'; b.className = on ? 'lime go' : 'go' }
+$('#play').onclick = () => { if (synth) { stopSynth(); playBtn(false) } else { startSynth(st.hz, st.q); playBtn(true) } };
+$('#toTune').onclick = () => { T = { phase: -1, center: st.hz, q: st.q }; showTab('tune') };
+
+/* ---------- 2. fine-tune (blind A/B/C staircase) ---------- */
+let T = { phase: -1, center: st.hz, q: st.q }, tPlaying = -1;
+function newRound() {
+  stopSynth(); tPlaying = -1; T.round++;
+  let o;
+  if (T.phase === 0) o = [T.center / 2, T.center, T.center * 2].map(h => ({ hz: clamp(h), q: T.q }));
+  else if (T.phase === 1) o = [T.center * 2 ** -T.step, T.center, T.center * 2 ** T.step].map(h => ({ hz: clamp(h), q: T.q }));
+  else o = [8, 3, 0.9].map(q => ({ hz: T.center, q }));
+  o = o.filter((x, i) => o.findIndex(y => y.hz === x.hz && y.q === x.q) === i);
+  for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]] }
+  T.opts = o;
+}
+function pick(o) {
+  if (T.phase === 0) { T.center = o.hz; T.phase = 1; T.step = 1 / 6; T.moves = 0 }
+  else if (T.phase === 1) {
+    if (Math.abs(o.hz - T.center) < .01) { T.step /= 2; T.moves = 0 }
+    else { T.center = o.hz; if (++T.moves >= 3) { T.step /= 2; T.moves = 0 } }
+    if (T.step < 1 / 60 || T.round >= 16) T.phase = st.mode === 'noise' ? 2 : 3;
+  } else { T.q = o.q; T.phase = 3 }
+  if (T.phase !== 3) newRound(); else { stopSynth(); tPlaying = -1 }
+  renderTune();
+}
+function matches() { return store.get('matches', []) }
+function median() {
+  const m = matches().slice(-5).map(x => x.hz).sort((a, b) => a - b);
+  if (!m.length) return null;
+  return m.length % 2 ? m[(m.length - 1) / 2] : Math.sqrt(m[m.length / 2 - 1] * m[m.length / 2]);
+}
+const volHtml = () => `<span class="lbl">Volume</span><input type="range" class="vol" min="0" max="100" value="${st.vol}" aria-label="Volume">`;
+function renderTune() {
+  const el = $('#tune'); let h = '';
+  if (T.phase === -1) {
+    h = `<h2 style="font-size:28px">Fine-tune</h2>
+    <p>Starting from <b>${fmt(T.center)}</b>. Each round plays three sounds, A, B and C, in a random order. Tap each as often as you like, then pick the one most like your sound. About 10 rounds, 5 minutes.</p>
+    <p class="note">The first round checks you're in the right octave. Then the steps get smaller and smaller.${st.mode === 'noise' ? ' The last round picks how wide your static is.' : ''}</p>
+    ${volHtml()}<div class="row"><button class="go" id="tStart">Start</button></div>`;
+  } else if (T.phase === 3) {
+    h = `<p class="lbl" style="margin-top:0">Your match</p><p class="big">${fmt(T.center)}</p>
+    ${st.mode === 'noise' ? `<p class="sub">Static, ${widthName(T.q)} band</p>` : ''}
+    <div class="row"><button class="lime" id="tSave" style="min-height:62px">Save this match</button></div>
+    <div class="row"><button id="tAgain">Do it again</button></div>`;
+  } else {
+    const stage = T.phase === 0 ? 'Octave check' : T.phase === 1 ? 'Narrowing in' : 'How wide is it?';
+    h = `<h2 style="font-size:24px">Round ${T.round} · ${stage}</h2><p class="note">Tap A, B and C to hear each. Then pick the closest.</p>${volHtml()}`;
+    T.opts.forEach((o, i) => {
+      const n = 'ABC'[i], on = tPlaying === i;
+      h += `<div class="opt"><button class="p ${on ? 'lime' : ''}" data-p="${i}">${on ? '■ ' + n + ' playing' : '▶ Play ' + n}</button><button class="k dark" data-k="${i}">This one</button></div>`;
+    });
+    h += `<p class="note" style="margin-top:14px">Can't tell them apart? Pick any. Near-ties are normal near the end.</p><div class="row"><button id="tReset">Start over</button></div>`;
+  }
+  const m = matches();
+  if (m.length) {
+    h += `<h2 style="font-size:20px;margin-top:28px">Saved matches</h2>`;
+    m.slice(-8).reverse().forEach(x => h += `<p style="margin:6px 0">${fmt(x.hz)} · ${x.noise ? 'static, ' + widthName(x.q) : 'tone'} · <span class="note">${x.t}</span></p>`);
+    h += `<div class="card" style="background:var(--hero);margin-top:10px">Your number: <b>${fmt(median())}</b> (middle of your last ${Math.min(5, m.length)}). A few sessions on different days gives the best number.</div>
+    <div class="row"><button id="tClear" style="border:0;background:none;color:var(--coral)">Clear saved matches</button></div>`;
+  }
+  el.innerHTML = h;
+  el.querySelectorAll('.vol').forEach(r => r.addEventListener('input', () => { st.vol = +r.value; $$('.vol').forEach(o => o.value = r.value); if (synth) setSynth(synth.f1 ? synth.f1.frequency.value : synth.src.frequency.value, synth.q) }));
+  const on = (id, f) => { const b = el.querySelector(id); if (b) b.onclick = f };
+  on('#tStart', () => { T = { phase: 0, round: 0, center: T.center, q: T.q }; newRound(); renderTune() });
+  on('#tAgain', () => { T = { phase: 0, round: 0, center: T.center, q: T.q }; newRound(); renderTune() });
+  on('#tReset', () => { stopSynth(); T = { phase: -1, center: st.hz, q: st.q }; renderTune() });
+  on('#tClear', () => { store.set('matches', []); renderTune() });
+  on('#tSave', () => {
+    const m = matches(); m.push({ hz: T.center, q: T.q, noise: st.mode === 'noise', ear: st.ear, t: new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) });
+    store.set('matches', m); store.set('useHz', Math.round(median())); T.phase = -1; renderTune();
+  });
+  el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.p;
+    if (tPlaying === i) { stopSynth(); tPlaying = -1 } else { startSynth(T.opts[i].hz, T.opts[i].q); tPlaying = i }
+    renderTune();
+  });
+  el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => pick(T.opts[+b.dataset.k]));
+}
+
+/* ---------- 3. listen: songs kept in this browser (IndexedDB), played through the notch ---------- */
+let db;
+const dbReady = new Promise(res => {
+  const r = indexedDB.open('quiet-tune', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'id', autoIncrement: true });
+  r.onsuccess = () => { db = r.result; res() };
+  r.onerror = () => res();
+});
+const tx = (mode) => db.transaction('songs', mode).objectStore('songs');
+const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) });
+let songs = [], cur = -1, shuffle = true, bypass = false;
+async function loadSongs() {
+  await dbReady; if (!db) return;
+  const all = await req(tx('readonly').getAll());
+  songs = all.map(s => ({ id: s.id, name: s.name })).sort((a, b) => a.name.localeCompare(b.name));
+  cur = songs.findIndex(s => s.id === playingId);
+}
+function renderSongs() {
+  const box = $('#songs'); box.textContent = '';
+  songs.forEach((s, i) => {
+    const d = document.createElement('div'); d.className = 'song' + (s.id === curId() ? ' cur' : '');
+    const n = document.createElement('span'); n.textContent = s.name.replace(/\.[^.]+$/, ''); n.onclick = () => playSong(i);
+    const x = document.createElement('button'); x.textContent = '✕'; x.setAttribute('aria-label', 'Remove ' + s.name);
+    x.onclick = async () => { await req(tx('readwrite').delete(s.id)); await loadSongs(); renderSongs() };
+    d.append(n, x); box.appendChild(d);
+  });
+  $('#empty').hidden = songs.length > 0;
+}
+const curId = () => songs[cur] ? songs[cur].id : (playingId || null);
+let playingId = null;
+$('#add').onclick = () => $('#files').click();
+$('#files').onchange = async e => {
+  await dbReady; if (!db) { alertBox('This browser can’t store songs.'); return }
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist() } catch (x) {}
+  for (const f of e.target.files) {
+    const buf = await f.arrayBuffer();
+    await req(tx('readwrite').add({ name: f.name, type: f.type, data: buf }));
+  }
+  e.target.value = '';
+  await loadSongs(); renderSongs();
+};
+function alertBox(t) { $('#now').textContent = t }
+
+// notch chain: 6 notches spread over the band, run twice (about -30 dB across it)
+const audio = $('#audio');
+let mediaSrc, chainIn, chainOut, notches = [];
+function notchQ(bwOct) { return 1 / (2 * Math.sinh(Math.LN2 / 2 * bwOct)) }
+function buildChain() {
+  const c = ac();
+  if (!mediaSrc) {
+    mediaSrc = c.createMediaElementSource(audio);
+    chainIn = c.createGain(); chainOut = c.createGain();
+    for (let k = 0; k < 12; k++) { const f = c.createBiquadFilter(); f.type = 'notch'; notches.push(f) }
+    let n = chainIn; for (const f of notches) { n.connect(f); n = f } n.connect(chainOut);
+    chainOut.connect(c.destination);
+    routeBypass();
+  }
+  tuneChain();
+}
+function tuneChain() {
+  if (!notches.length) return;
+  const hz = clamp(+$('#hz').value || 5120), w = +store.get('cut', 0.5), span = .8 * w, q = notchQ(.3 * w);
+  notches.forEach((f, k) => {
+    const i = k % 6, off = -span / 2 + span * i / 5;
+    f.frequency.value = Math.min(ctx.sampleRate * .45, hz * 2 ** off); f.Q.value = q;
+  });
+}
+function routeBypass() {
+  if (!mediaSrc) return;
+  mediaSrc.disconnect();
+  mediaSrc.connect(bypass ? chainOut : chainIn);
+  $('#bypass').textContent = bypass ? 'Cut is OFF, tap to turn back on' : 'Hear it without the cut';
+  $('#bypass').classList.toggle('lime', bypass);
+}
+$('#bypass').onclick = () => { bypass = !bypass; routeBypass() };
+
+let objUrl;
+async function playSong(i) {
+  if (!songs.length) return;
+  cur = (i + songs.length) % songs.length;
+  const s = await req(tx('readonly').get(songs[cur].id));
+  if (!s) return;
+  buildChain();
+  if (objUrl) URL.revokeObjectURL(objUrl);
+  objUrl = URL.createObjectURL(new Blob([s.data], { type: s.type || 'audio/mpeg' }));
+  audio.src = objUrl; playingId = s.id;
+  try { await audio.play() } catch (e) { alertBox('Tap Play to start.') }
+  const name = s.name.replace(/\.[^.]+$/, '');
+  $('#now').textContent = '♪ ' + name;
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: name, artist: 'Quiet Tune · ' + fmt(+$('#hz').value), artwork: [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] });
+  }
+  renderSongs(); lpBtn();
+}
+function nextSong() {
+  if (!songs.length) return;
+  if (shuffle && songs.length > 1) { let j; do j = Math.floor(Math.random() * songs.length); while (j === cur); playSong(j) }
+  else playSong(cur + 1);
+}
+audio.onended = nextSong;
+audio.onplay = audio.onpause = lpBtn;
+function lpBtn() { const b = $('#lplay'); const p = !audio.paused; b.textContent = p ? '❚❚ Pause' : '▶ Play'; b.className = p ? 'lime go' : 'go' }
+$('#lplay').onclick = () => {
+  ac(); buildChain();
+  if (!audio.paused) audio.pause();
+  else if (audio.src) audio.play();
+  else if (songs.length) playSong(shuffle ? Math.floor(Math.random() * songs.length) : 0);
+  else alertBox('Add some songs first.');
+};
+$('#next').onclick = nextSong;
+$('#shuf').onclick = () => { shuffle = !shuffle; $('#shuf').textContent = shuffle ? 'Shuffle on' : 'Shuffle off'; $('#shuf').classList.toggle('on', shuffle) };
+if ('mediaSession' in navigator) {
+  navigator.mediaSession.setActionHandler('play', () => audio.play());
+  navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+  navigator.mediaSession.setActionHandler('nexttrack', nextSong);
+}
+
+$('#hz').addEventListener('input', () => { store.set('useHz', +$('#hz').value); tuneChain() });
+$('#useMatch').onclick = () => { const m = median(); if (m) { $('#hz').value = Math.round(m); store.set('useHz', Math.round(m)); tuneChain() } };
+seg('#cut', v => { store.set('cut', +v); tuneChain() });
+
+// minutes listened today
+const dayKey = () => 'sec.' + new Date().toLocaleDateString('en-CA');
+let lastT = null;
+audio.addEventListener('timeupdate', () => {
+  const now = performance.now();
+  if (lastT && !audio.paused && now - lastT < 5000) store.set(dayKey(), store.get(dayKey(), 0) + (now - lastT) / 1000);
+  lastT = now; showToday();
+});
+function showToday() {
+  const m = Math.floor(store.get(dayKey(), 0) / 60);
+  $('#todayLbl').textContent = `Today: ${m} of 120 minutes`;
+  $('#todayBar').style.width = Math.min(100, m / 1.2) + '%';
+}
+
+async function renderListen() {
+  $('#hz').value = store.get('useHz', Math.round(median() || st.hz));
+  $('#useMatch').hidden = !median();
+  const w = store.get('cut', 0.5);
+  [...$('#cut').children].forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.v - w) < .01));
+  tuneChain(); showToday();
+  await loadSongs(); renderSongs(); lpBtn();
+}
+
+showHz();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
