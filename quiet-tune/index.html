@@ -46,6 +46,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--coral)}
 .song span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;padding:10px 0}
 .song.cur span{color:var(--lime);font-weight:600}
 .song button{min-height:44px;min-width:44px;padding:0;border:0;background:transparent;color:var(--muted);font-size:20px}
+#picks button{min-height:44px;font-size:15px;font-weight:400;border-radius:22px}
 .bar{height:12px;background:var(--card);border-radius:6px;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--lime);width:0}
 #hz{width:100%;font-size:26px;padding:10px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -100,11 +101,6 @@ input[type=range]{width:100%;height:44px;accent-color:var(--coral)}
 <section id="listen" hidden>
 <h2 style="font-size:28px">Your music, quieted</h2>
 <p class="note">Add songs from your phone. They play here with your sound's pitch range taken out. Your songs stay on your phone.</p>
-<span class="lbl">Frequency to take out (Hz)</span>
-<div class="row" style="margin-top:0"><input id="hz" type="number" inputmode="numeric" min="250" max="12000"><button id="useMatch" class="dark" style="flex:0 0 auto">Use my match</button></div>
-<span class="lbl">How much to cut</span>
-<div class="seg" id="cut"><button data-v="0.3333">Narrow</button><button data-v="0.5" class="on">Normal ★</button><button data-v="1">Wide</button></div>
-
 <div class="row"><button class="go" id="lplay">▶ Play</button></div>
 <div class="row"><button id="next">Next ▶▶</button><button id="shuf" class="on">Shuffle on</button></div>
 <div class="row"><button id="bypass">Hear it without the cut</button></div>
@@ -114,10 +110,24 @@ input[type=range]{width:100%;height:44px;accent-color:var(--coral)}
 <div class="bar"><i id="todayBar"></i></div>
 <p class="note">The studies used about 2 hours a day for 3 months, at a comfortable volume. Music you like works best.</p>
 
-<div class="row"><button class="lime" id="add">+ Add songs</button></div>
+<h2 style="font-size:22px;margin-top:26px">Add a song</h2>
+<p class="note" style="margin:4px 0 0">Type a song name, or paste a YouTube link.</p>
+<form id="ytForm" class="row" autocomplete="off"><input id="yt" type="text" enterkeyhint="go" placeholder="e.g. Hotel California Eagles" style="flex:1;font-size:17px;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card)"><button class="lime" style="flex:0 0 auto">Add</button></form>
+<div class="bar" id="ytBar" hidden><i id="ytFill"></i></div>
+<p id="ytMsg" class="note" style="min-height:1.4em;margin:6px 0 0"></p>
+<p class="note" style="margin:10px 0 0">Need ideas? Tap one:</p>
+<div id="picks" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"></div>
+<div class="row" style="margin-top:18px"><button id="add">+ Add songs from this phone</button></div>
 <input type="file" id="files" accept="audio/*" multiple hidden>
 <div id="songs"></div>
-<p class="note" id="empty">No songs yet. Tap “Add songs” and pick some from your phone.</p>
+<p class="note" id="empty">No songs yet. Add one above.</p>
+<details style="margin-top:26px" class="card"><summary id="setSum" style="cursor:pointer;font-weight:600;min-height:28px">Settings</summary>
+<span class="lbl">Frequency to take out (Hz)</span>
+<div class="row" style="margin-top:0"><input id="hz" type="number" inputmode="numeric" min="250" max="12000"><button id="useMatch" class="dark" style="flex:0 0 auto">Use my match</button></div>
+<span class="lbl">How much to cut</span>
+<div class="seg" id="cut"><button data-v="0.3333">Narrow</button><button data-v="0.5" class="on">Normal ★</button><button data-v="1">Wide</button></div>
+
+</details>
 </section>
 </main>
 
@@ -302,6 +312,7 @@ function renderTune() {
     h += `<h2 style="font-size:20px;margin-top:28px">Saved matches</h2>`;
     m.slice(-8).reverse().forEach(x => h += `<p style="margin:6px 0">${fmt(x.hz)} · ${x.noise ? 'static, ' + widthName(x.q) : 'tone'} · <span class="note">${x.t}</span></p>`);
     h += `<div class="card" style="background:var(--hero);margin-top:10px">Your number: <b>${fmt(median())}</b> (middle of your last ${Math.min(5, m.length)}). A few sessions on different days gives the best number.</div>
+    <div class="row"><button class="go" id="tListen">Go listen with it →</button></div>
     <div class="row"><button id="tClear" style="border:0;background:none;color:var(--coral)">Clear saved matches</button></div>`;
   }
   el.innerHTML = h;
@@ -310,6 +321,7 @@ function renderTune() {
   on('#tStart', () => { T = { phase: 0, round: 0, center: T.center, q: T.q }; newRound(); renderTune() });
   on('#tAgain', () => { T = { phase: 0, round: 0, center: T.center, q: T.q }; newRound(); renderTune() });
   on('#tReset', () => { stopSynth(); T = { phase: -1, center: st.hz, q: st.q }; renderTune() });
+  on('#tListen', () => { store.set('useHz', Math.round(median())); showTab('listen') });
   on('#tClear', () => { store.set('matches', []); renderTune() });
   on('#tSave', () => {
     const m = matches(); m.push({ hz: T.center, q: T.q, noise: st.mode === 'noise', ear: st.ear, t: new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) });
@@ -440,8 +452,41 @@ if ('mediaSession' in navigator) {
   navigator.mediaSession.setActionHandler('nexttrack', nextSong);
 }
 
-$('#hz').addEventListener('input', () => { store.set('useHz', +$('#hz').value); tuneChain() });
-$('#useMatch').onclick = () => { const m = median(); if (m) { $('#hz').value = Math.round(m); store.set('useHz', Math.round(m)); tuneChain() } };
+// --- add songs by name or YouTube link (fetched by 9101, key comes from Cooper's setup link) ---
+const FETCH = 'https://9101.tail2f229b.ts.net/qt-yt/fetch';
+{ const m = location.hash.match(/k=([\w-]+)/); if (m) { store.set('key', m[1]); history.replaceState(null, '', location.pathname) } }
+const PICKS = ['Hotel California – Eagles', 'Dreams – Fleetwood Mac', 'Take It Easy – Eagles', 'Sweet Home Alabama – Lynyrd Skynyrd',
+  'Brown Eyed Girl – Van Morrison', 'Go Your Own Way – Fleetwood Mac', 'Peaceful Easy Feeling – Eagles', 'Margaritaville – Jimmy Buffett'];
+PICKS.forEach(p => { const b = document.createElement('button'); b.type = 'button'; b.textContent = p; b.onclick = () => addFromWeb(p + ' official audio', b); $('#picks').appendChild(b) });
+let fetching = 0;
+async function addFromWeb(q, btn) {
+  const key = store.get('key', '');
+  if (!key) { $('#ytMsg').textContent = 'Open the link Cooper texted you once, then this works.'; return }
+  await dbReady; if (!db) return;
+  fetching++; if (btn) btn.disabled = true;
+  $('#ytBar').hidden = false; $('#ytMsg').textContent = 'Getting “' + q.replace(/ official audio$/, '') + '”… this can take up to a minute.';
+  let pct = 0; const tick = setInterval(() => { pct = Math.min(92, pct + 3); $('#ytFill').style.width = pct + '%' }, 900);
+  try {
+    const r = await fetch(FETCH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q, k: key }) });
+    if (!r.ok) { let e = 'Something went wrong. Try again.'; try { e = (await r.json()).error || e } catch (x) {} throw new Error(e) }
+    const title = decodeURIComponent(r.headers.get('X-Title') || q);
+    const buf = await r.arrayBuffer();
+    const id = await req(tx('readwrite').add({ name: title, type: r.headers.get('Content-Type') || 'audio/mp4', data: buf }));
+    await loadSongs(); renderSongs();
+    $('#ytMsg').textContent = 'Added “' + title + '”.';
+    if (btn) btn.remove();
+    if (audio.paused) { ac(); playSong(songs.findIndex(s => s.id === id)) }
+  } catch (e) {
+    $('#ytMsg').textContent = e.message === 'Failed to fetch' ? 'Couldn’t reach the song server. Check your internet, or tell Cooper.' : e.message;
+    if (btn) btn.disabled = false;
+  } finally {
+    clearInterval(tick); if (--fetching === 0) { $('#ytBar').hidden = true; $('#ytFill').style.width = '0' }
+  }
+}
+$('#ytForm').onsubmit = e => { e.preventDefault(); const q = $('#yt').value.trim(); if (!q) return; $('#yt').value = ''; $('#yt').blur(); addFromWeb(q) };
+
+$('#hz').addEventListener('input', () => { store.set('useHz', +$('#hz').value); tuneChain(); showSum() });
+$('#useMatch').onclick = () => { const m = median(); if (m) { $('#hz').value = Math.round(m); store.set('useHz', Math.round(m)); tuneChain(); showSum() } };
 seg('#cut', v => { store.set('cut', +v); tuneChain() });
 
 // minutes listened today
@@ -452,6 +497,7 @@ audio.addEventListener('timeupdate', () => {
   if (lastT && !audio.paused && now - lastT < 5000) store.set(dayKey(), store.get(dayKey(), 0) + (now - lastT) / 1000);
   lastT = now; showToday();
 });
+function showSum() { $('#setSum').textContent = 'Settings · taking out ' + fmt(+$('#hz').value || 5120) }
 function showToday() {
   const m = Math.floor(store.get(dayKey(), 0) / 60);
   $('#todayLbl').textContent = `Today: ${m} of 120 minutes`;
@@ -463,7 +509,7 @@ async function renderListen() {
   $('#useMatch').hidden = !median();
   const w = store.get('cut', 0.5);
   [...$('#cut').children].forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.v - w) < .01));
-  tuneChain(); showToday();
+  tuneChain(); showToday(); showSum();
   await loadSongs(); renderSongs(); lpBtn();
 }
 
