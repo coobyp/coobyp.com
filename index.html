@@ -267,6 +267,9 @@ h2 .o { color: transparent; -webkit-text-stroke: 1.5px var(--ink); }
 }
 .swatch button i { width: 16px; height: 16px; border: 1px solid #555; display: block; }
 .swatch button[aria-checked="true"] { border-color: var(--red); color: var(--red); }
+.cta-live { margin-left: 10px; border-color: var(--red); color: var(--red); }
+.cta-live:hover { color: #000; }
+@media (max-width: 520px) { .cta-live { margin-left: 0; } }
 .buy .cta { margin-top: 24px; }
 .buy .cta[aria-disabled="true"] { opacity: .5; pointer-events: none; }
 .buy .fine { color: var(--dim); font-size: 11px; margin-top: 16px; }
@@ -388,6 +391,7 @@ footer {
 <header>
   <a href="#top" class="rec"><span>coobyp</span>&nbsp;live</a>
   <nav>
+    <a href="https://listen.coobyp.com">listen</a>
     <a href="#about">about</a>
     <a href="#music">music</a>
     <a href="#links">links</a>
@@ -403,6 +407,7 @@ footer {
       <h1 class="word" id="word" data-text="coobyp"><span>coobyp</span></h1>
       <div class="sub"><b>all plats, baby come n slide wimmie, feel me?</b></div>
       <a class="cta" href="#music">▶ press play</a>
+      <a class="cta cta-live" href="https://listen.coobyp.com">◉ listen with coobyp</a>
     </div>
     <div class="scroll-hint">scroll ↓</div>
   </div>
